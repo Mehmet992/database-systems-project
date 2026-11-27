@@ -14,10 +14,11 @@
 database-systems-project/
 ├── README.md
 ├── docs/
-│   ├── er_diagram.png
-│   └── Phase1_Proposal.md
-├── sql/          # Phase 2 & 3 SQL scripts (to be added)
-└── app/          # Phase 4 web application (to be added)
+│   ├── proposal.pdf        # Phase 1 Proposal (1–2 pages)
+│   ├── Phase1_Proposal.md  # Markdown source of Phase 1 Proposal
+│   └── er_diagram.png      # Phase 1 ER Diagram
+├── sql/                    # Phase 2 & 3 SQL scripts (to be added)
+└── app/                    # Phase 4 web application (to be added)
 ```
 
 ## How to Run
