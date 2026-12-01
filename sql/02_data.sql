@@ -819,3 +819,136 @@ INSERT INTO Matches (match_id, match_date, matchday, home_score, away_score, sta
     (18, '2025-08-24 14:00:00', 2, 2, 0, 'COMPLETED', 52798, 1, 9, 9, 5, 38),
     (19, '2025-08-24 16:30:00', 2, 1, 1, 'COMPLETED', 28903, 1, 10, 10, 14, 39),
     (20, '2025-08-25 20:00:00', 2, 2, 3, 'COMPLETED', 51941, 1, 15, 15, 12, 40);
+
+-- ---------------------------------------------------------------------
+-- 4. Generated match statistics (200+ rows)
+-- ---------------------------------------------------------------------
+
+-- 4.1 Plays_In: one row per squad player of the home and away team whose
+--     contract (Plays_For) is active on the match date -> 20 matches x 12 = 240 rows.
+--     Values come from deterministic formulas, so every run gives the same data.
+INSERT INTO Plays_In (match_id, player_id, minutes_played, is_starter, goals, assists,
+                      match_rating, yellow_cards, red_cards)
+SELECT m.match_id,
+       pf.player_id,
+       CASE WHEN pos.position_code <> 'GK' AND MOD(m.match_id * 7 + pf.player_id, 9) = 0
+            THEN 15 + MOD(pf.player_id, 20) ELSE 90 END                       AS minutes_played,
+       NOT (pos.position_code <> 'GK' AND MOD(m.match_id * 7 + pf.player_id, 9) = 0) AS is_starter,
+       0, 0,
+       5.5 + MOD(m.match_id * 13 + pf.player_id * 7, 26) / 10                AS match_rating,
+       CASE WHEN MOD(m.match_id * 11 + pf.player_id * 3, 8) = 0 THEN 1 ELSE 0 END AS yellow_cards,
+       0
+FROM Matches m
+JOIN Plays_For pf  ON pf.team_id IN (m.home_team_id, m.away_team_id)
+                  AND DATE(m.match_date) BETWEEN pf.start_date AND pf.end_date
+JOIN Can_Play cp   ON cp.player_id = pf.player_id AND cp.is_main_position = TRUE
+JOIN Position pos  ON pos.position_id = cp.position_id;
+
+-- 4.2 Goals: a recursive CTE expands every match into one row per goal
+--     (home_score + away_score rows), so goals always match the final score.
+--     Scorer and assister are picked among the outfield starters of the scoring team.
+CREATE TEMPORARY TABLE tmp_goal (
+    match_id    INT NOT NULL,
+    side        CHAR(1) NOT NULL,
+    goal_no     INT NOT NULL,
+    minute      TINYINT UNSIGNED NOT NULL,
+    scorer_id   INT NOT NULL,
+    assister_id INT NULL
+);
+
+INSERT INTO tmp_goal (match_id, side, goal_no, minute, scorer_id, assister_id)
+WITH RECURSIVE goal_seq (k) AS (
+    SELECT 1
+    UNION ALL
+    SELECT k + 1 FROM goal_seq WHERE k < 10
+),
+match_goals AS (
+    SELECT m.match_id, 'H' AS side, m.home_team_id AS team_id, g.k
+    FROM Matches m JOIN goal_seq g ON g.k <= m.home_score
+    UNION ALL
+    SELECT m.match_id, 'A', m.away_team_id, g.k
+    FROM Matches m JOIN goal_seq g ON g.k <= m.away_score
+),
+starters AS (
+    SELECT pi.match_id, pf.team_id, pi.player_id,
+           ROW_NUMBER() OVER (PARTITION BY pi.match_id, pf.team_id ORDER BY pi.player_id DESC) AS rk,
+           COUNT(*)     OVER (PARTITION BY pi.match_id, pf.team_id)                            AS cnt
+    FROM Plays_In pi
+    JOIN Matches m    ON m.match_id = pi.match_id
+    JOIN Plays_For pf ON pf.player_id = pi.player_id
+                     AND pf.team_id IN (m.home_team_id, m.away_team_id)
+                     AND DATE(m.match_date) BETWEEN pf.start_date AND pf.end_date
+    JOIN Can_Play cp  ON cp.player_id = pi.player_id AND cp.is_main_position = TRUE
+    JOIN Position pos ON pos.position_id = cp.position_id
+    WHERE pi.is_starter = TRUE AND pos.position_code <> 'GK'
+)
+SELECT g.match_id, g.side, g.k,
+       LEAST(90, 4 + g.k * 15 + MOD(g.match_id * 7 + IF(g.side = 'A', 11, 0), 13)) AS minute,
+       s.player_id,
+       a.player_id
+FROM match_goals g
+JOIN starters s      ON s.match_id = g.match_id AND s.team_id = g.team_id
+                    AND s.rk = 1 + MOD(g.k + g.match_id, LEAST(3, s.cnt))
+LEFT JOIN starters a ON a.match_id = g.match_id AND a.team_id = g.team_id
+                    AND a.rk = 1 + MOD(g.k + g.match_id + 1, LEAST(4, a.cnt))
+                    AND a.player_id <> s.player_id;
+
+-- 4.3 Match_Event (weak entity): goals + yellow cards + substitutions,
+--     numbered per match in chronological order (event_seq_no = partial key).
+INSERT INTO Match_Event (match_id, event_seq_no, minute, event_type, description, player_id)
+SELECT ev.match_id,
+       ROW_NUMBER() OVER (PARTITION BY ev.match_id ORDER BY ev.minute, ev.sort_key, ev.player_id),
+       ev.minute, ev.event_type, ev.description, ev.player_id
+FROM (
+    SELECT g.match_id, g.minute, 'GOAL' AS event_type,
+           CONCAT('Goal', IFNULL(CONCAT(' - assist: ', p.first_name, ' ', p.surname), '')) AS description,
+           g.scorer_id AS player_id, 2 AS sort_key
+    FROM tmp_goal g
+    LEFT JOIN Person p ON p.person_id = g.assister_id
+    UNION ALL
+    SELECT pi.match_id, 91 - pi.minutes_played, 'SUBSTITUTION', 'Came on as a substitute', pi.player_id, 1
+    FROM Plays_In pi
+    WHERE pi.is_starter = FALSE
+    UNION ALL
+    SELECT pi.match_id,
+           91 - pi.minutes_played + MOD(pi.player_id * 7 + pi.match_id, pi.minutes_played),
+           'YELLOW_CARD', 'Booked', pi.player_id, 3
+    FROM Plays_In pi
+    WHERE pi.yellow_cards = 1
+) AS ev;
+
+-- 4.4 Copy goals / assists into Plays_In so both tables stay consistent
+UPDATE Plays_In pi
+JOIN (SELECT match_id, scorer_id, COUNT(*) AS n FROM tmp_goal GROUP BY match_id, scorer_id) g
+  ON g.match_id = pi.match_id AND g.scorer_id = pi.player_id
+SET pi.goals = g.n,
+    pi.match_rating = LEAST(10.0, pi.match_rating + g.n);
+
+UPDATE Plays_In pi
+JOIN (SELECT match_id, assister_id, COUNT(*) AS n FROM tmp_goal
+      WHERE assister_id IS NOT NULL GROUP BY match_id, assister_id) a
+  ON a.match_id = pi.match_id AND a.assister_id = pi.player_id
+SET pi.assists = a.n,
+    pi.match_rating = LEAST(10.0, pi.match_rating + 0.5 * a.n);
+
+DROP TEMPORARY TABLE tmp_goal;
+
+-- ---------------------------------------------------------------------
+-- Row count check (every main table >= 20, Plays_In >= 200)
+-- ---------------------------------------------------------------------
+SELECT 'Country' AS table_name, COUNT(*) AS row_count FROM Country
+UNION ALL SELECT 'Position', COUNT(*) FROM Position
+UNION ALL SELECT 'Stadium', COUNT(*) FROM Stadium
+UNION ALL SELECT 'Competition', COUNT(*) FROM Competition
+UNION ALL SELECT 'Season', COUNT(*) FROM Season
+UNION ALL SELECT 'Person', COUNT(*) FROM Person
+UNION ALL SELECT 'Player', COUNT(*) FROM Player
+UNION ALL SELECT 'Coach', COUNT(*) FROM Coach
+UNION ALL SELECT 'Referee', COUNT(*) FROM Referee
+UNION ALL SELECT 'Team', COUNT(*) FROM Team
+UNION ALL SELECT 'Competes_In', COUNT(*) FROM Competes_In
+UNION ALL SELECT 'Plays_For', COUNT(*) FROM Plays_For
+UNION ALL SELECT 'Can_Play', COUNT(*) FROM Can_Play
+UNION ALL SELECT 'Matches', COUNT(*) FROM Matches
+UNION ALL SELECT 'Plays_In', COUNT(*) FROM Plays_In
+UNION ALL SELECT 'Match_Event', COUNT(*) FROM Match_Event;
