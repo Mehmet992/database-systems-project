@@ -13,8 +13,10 @@
 database-systems-project/
 ├── README.md
 ├── docs/
-│   ├── proposal.pdf        # Phase 1 Proposal (2 pages)
-│   └── er_diagram.png      # Phase 1 ER Diagram
+│   ├── proposal.pdf                    # Phase 1 Proposal (2 pages)
+│   ├── er_diagram.png                  # Phase 1 ER Diagram
+│   ├── phase2_normalization.pdf        # Phase 2 Mapped Schema & BCNF Case Study (7 pages)
+│   └── normalization_verification.sql  # Phase 2 BCNF lossless-join verification script
 ├── sql/
 │   ├── 01_schema.sql       # Phase 2 – creates football_league_db (16 BCNF tables + constraints)
 │   └── 02_data.sql         # Phase 2 – sample data (run after 01_schema.sql)
@@ -32,11 +34,13 @@ Requirements: MySQL Server **8.0.16+** (CHECK constraints are enforced from 8.0.
 2. `File → Open SQL Script…` → select `sql/01_schema.sql` → click **Execute** (⚡).
 3. `File → Open SQL Script…` → select `sql/02_data.sql` → click **Execute** (⚡).
 4. The last statement of `02_data.sql` prints the row count of every table.
+5. *(Optional — BCNF Case Study Verification)* Open and execute `docs/normalization_verification.sql` to reproduce the `Flat_Player_Roster` (30 rows) → 5 BCNF tables decomposition and confirm `missing_from_joined = 0` and `extra_in_joined = 0` inside an isolated `normalization_case_study` schema.
 
 ### Option B – Command line (from the repository root)
 ```bash
 mysql -u root -p < sql/01_schema.sql
 mysql -u root -p < sql/02_data.sql
+mysql -u root -p < docs/normalization_verification.sql   # optional BCNF verification
 ```
 If your server runs on a different port, add `-h 127.0.0.1 -P <port>`.
 
