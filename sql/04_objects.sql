@@ -461,7 +461,7 @@ BEGIN
                 '; is_captain=', NEW.is_captain,
                 '; contract_type=', NEW.contract_type
             ),
-            CURRENT_USER()
+            USER()
         );
     END IF;
 END$$
