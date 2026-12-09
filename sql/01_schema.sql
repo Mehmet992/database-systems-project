@@ -241,6 +241,18 @@ CREATE TABLE Can_Play (
     ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
+-- Audit Log Table
+CREATE TABLE Audit_Log (
+	audit_id INT PRIMARY KEY AUTO_INCREMENT,
+    table_name VARCHAR(64) NOT NULL,
+    action_type ENUM('INSERT', 'UPDATE', 'DELETE') NOT NULL,
+    record_key VARCHAR(120) NOT NULL,
+    old_values TEXT DEFAULT NULL,
+    new_values TEXT DEFAULT NULL,
+    changed_by VARCHAR(100) NOT NULL,
+    changed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 
 
 
