@@ -1,0 +1,131 @@
+<%- include('partials/header') %>
+
+<h1>Player &amp; Squad Search</h1>
+<p class="subtitle">
+  Read 2 &mdash; Reads from <code>v_public_players</code> (sensitive columns hidden: email, phone, salary, budget) and <code>v_player_season_stats</code> using parameterized SQL.
+</p>
+
+<section class="card">
+  <form method="GET" action="/players" class="filter-form">
+    <div class="field">
+      <label for="q">Player Name (SQL Injection Test Field)</label>
+      <input
+        type="text"
+        id="q"
+        name="q"
+        value="<%= filters.q %>"
+        placeholder="e.g. Saka, Rice, or ' OR '1'='1"
+      />
+    </div>
+
+    <div class="field">
+      <label for="team_id">Club</label>
+      <select id="team_id" name="team_id">
+        <option value="">All Clubs</option>
+        <% teams.forEach((t) => { %>
+          <option value="<%= t.team_id %>" <%= filters.team_id === String(t.team_id) ? 'selected' : '' %>>
+            <%= t.team_name %>
+          </option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="position">Main Position</label>
+      <select id="position" name="position">
+        <option value="">All Positions</option>
+        <% positions.forEach((p) => { %>
+          <option value="<%= p.position_code %>" <%= filters.position === p.position_code ? 'selected' : '' %>>
+            <%= p.position_code %> — <%= p.position_name %>
+          </option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="country">Citizenship</label>
+      <select id="country" name="country">
+        <option value="">All Countries</option>
+        <% countries.forEach((c) => { %>
+          <option value="<%= c.country_name %>" <%= filters.country === c.country_name ? 'selected' : '' %>>
+            <%= c.country_name %>
+          </option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn">Search</button>
+      <a href="/players" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+</section>
+
+<% if (filters.q) { %>
+  <div class="notice">
+    Parameterized search executed with literal binding for <code><%= filters.q %></code> &rarr;
+    <strong><%= players.length %></strong> matching player(s) returned.
+  </div>
+<% } %>
+
+<section class="card">
+  <h2>Results (<%= players.length %> <%= players.length === 1 ? 'player' : 'players' %>)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Player</th>
+          <th>Club</th>
+          <th class="num">#</th>
+          <th>Pos</th>
+          <th>Country</th>
+          <th class="num">Age</th>
+          <th>Foot</th>
+          <th class="num">Value (EUR)</th>
+          <th class="num">MP</th>
+          <th class="num">G</th>
+          <th class="num">A</th>
+          <th class="num">G+A</th>
+          <th class="num">Avg Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (players.length === 0) { %>
+          <tr>
+            <td colspan="13" class="empty">
+              No players found matching your search criteria.
+            </td>
+          </tr>
+        <% } else { %>
+          <% players.forEach((p) => { %>
+            <tr>
+              <td>
+                <strong><%= p.full_name %></strong>
+                <% if (p.is_captain) { %>
+                  <span class="badge badge-amber">C</span>
+                <% } %>
+                <% if (p.contract_type === 'LOAN') { %>
+                  <span class="badge badge-blue">Loan</span>
+                <% } %>
+              </td>
+              <td><%= p.current_team || 'Free Agent' %></td>
+              <td class="num"><%= p.jersey_number ?? '—' %></td>
+              <td><span class="badge badge-blue"><%= p.main_position_code || '—' %></span></td>
+              <td><%= p.citizenship %></td>
+              <td class="num"><%= p.age_in_season %></td>
+              <td><%= p.preferred_foot %></td>
+              <td class="num">&euro;<%= Number(p.market_value_eur).toLocaleString('en-US', { maximumFractionDigits: 0 }) %></td>
+              <td class="num"><%= p.matches_played %></td>
+              <td class="num"><%= p.total_goals %></td>
+              <td class="num"><%= p.total_assists %></td>
+              <td class="num"><strong><%= p.goal_contributions %></strong></td>
+              <td class="num"><%= p.avg_rating !== null ? Number(p.avg_rating).toFixed(2) : '—' %></td>
+            </tr>
+          <% }) %>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

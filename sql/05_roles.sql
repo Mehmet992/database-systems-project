@@ -38,7 +38,8 @@ USE football_league_db;
 -- ---------------------------------------------------------------------
 -- 1) Idempotent clean-up (users first, then roles)
 -- ---------------------------------------------------------------------
-DROP USER IF EXISTS 'league_reader'@'localhost', 'league_app'@'localhost';
+DROP USER IF EXISTS 'league_reader'@'localhost', 'league_reader'@'%',
+                    'league_app'@'localhost',    'league_app'@'%';
 DROP ROLE IF EXISTS 'role_league_viewer', 'role_league_app';
 
 -- ---------------------------------------------------------------------
@@ -104,17 +105,20 @@ GRANT EXECUTE ON PROCEDURE football_league_db.sp_transfer_player           TO 'r
 GRANT EXECUTE ON FUNCTION  football_league_db.fn_player_goal_contributions TO 'role_league_app';
 
 -- ---------------------------------------------------------------------
--- 5) Users (local connections only) and role assignment
+-- 5) Users (localhost + TCP/Docker '%' host) and role assignment
 -- ---------------------------------------------------------------------
 CREATE USER 'league_reader'@'localhost' IDENTIFIED BY 'Reader#2026!';
+CREATE USER 'league_reader'@'%'         IDENTIFIED BY 'Reader#2026!';
 CREATE USER 'league_app'@'localhost'    IDENTIFIED BY 'LeagueApp#2026!';
+CREATE USER 'league_app'@'%'            IDENTIFIED BY 'LeagueApp#2026!';
 
-GRANT 'role_league_viewer' TO 'league_reader'@'localhost';
-GRANT 'role_league_app'    TO 'league_app'@'localhost';
+GRANT 'role_league_viewer' TO 'league_reader'@'localhost', 'league_reader'@'%';
+GRANT 'role_league_app'    TO 'league_app'@'localhost',    'league_app'@'%';
 
 -- MySQL 8: granted roles are inactive at login unless they are default
 -- roles. Without this line both users would log in with no privileges.
-SET DEFAULT ROLE ALL TO 'league_reader'@'localhost', 'league_app'@'localhost';
+SET DEFAULT ROLE ALL TO 'league_reader'@'localhost', 'league_reader'@'%',
+                        'league_app'@'localhost',    'league_app'@'%';
 
 -- ---------------------------------------------------------------------
 -- 6) Verification (run as root)

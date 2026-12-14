@@ -1,0 +1,133 @@
+<%- include('partials/header') %>
+
+<h1>League Standings &amp; Fixtures</h1>
+<p class="subtitle">
+  Read 1 &mdash; Standings computed via <code>v_league_standings</code> and fixtures queried from <code>Matches</code> with parameterized filters.
+</p>
+
+<section class="card">
+  <h2>2025/26 Premier League Table</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">#</th>
+          <th>Team</th>
+          <th>Code</th>
+          <th class="num">P</th>
+          <th class="num">W</th>
+          <th class="num">D</th>
+          <th class="num">L</th>
+          <th class="num">GF</th>
+          <th class="num">GA</th>
+          <th class="num">GD</th>
+          <th class="num">Ded.</th>
+          <th class="num">Pts</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% standings.forEach((row) => { %>
+          <tr>
+            <td class="num"><strong><%= row.rank_pos %></strong></td>
+            <td><strong><%= row.team_name %></strong></td>
+            <td><span class="badge badge-blue"><%= row.short_code %></span></td>
+            <td class="num"><%= row.played %></td>
+            <td class="num"><%= row.won %></td>
+            <td class="num"><%= row.drawn %></td>
+            <td class="num"><%= row.lost %></td>
+            <td class="num"><%= row.gf %></td>
+            <td class="num"><%= row.ga %></td>
+            <td class="num"><%= row.gd > 0 ? '+' + row.gd : row.gd %></td>
+            <td class="num"><%= row.points_deduction %></td>
+            <td class="num"><strong><%= row.points %></strong></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Fixtures &amp; Results (<%= fixtures.length %>)</h2>
+  <form method="GET" action="/standings" class="filter-form" style="margin-bottom: 1rem;">
+    <div class="field">
+      <label for="matchday">Matchday</label>
+      <select id="matchday" name="matchday">
+        <option value="">All Matchdays</option>
+        <% matchdays.forEach((m) => { %>
+          <option value="<%= m.matchday %>" <%= filters.matchday === String(m.matchday) ? 'selected' : '' %>>
+            Matchday <%= m.matchday %>
+          </option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="team_id">Team</label>
+      <select id="team_id" name="team_id">
+        <option value="">All Teams</option>
+        <% teams.forEach((t) => { %>
+          <option value="<%= t.team_id %>" <%= filters.team_id === String(t.team_id) ? 'selected' : '' %>>
+            <%= t.team_name %>
+          </option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn">Filter</button>
+      <a href="/standings" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">MD</th>
+          <th>Date</th>
+          <th>Home</th>
+          <th class="num">Score</th>
+          <th>Away</th>
+          <th>Stadium</th>
+          <th class="num">Attendance</th>
+          <th>Referee</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (fixtures.length === 0) { %>
+          <tr>
+            <td colspan="9" class="empty">No fixtures matched the selected filters.</td>
+          </tr>
+        <% } else { %>
+          <% fixtures.forEach((f) => { %>
+            <tr>
+              <td class="num"><%= f.matchday %></td>
+              <td><%= f.match_date_fmt %></td>
+              <td><strong><%= f.home_team %></strong></td>
+              <td class="num">
+                <% if (f.status === 'COMPLETED') { %>
+                  <strong><%= f.home_score %> - <%= f.away_score %></strong>
+                <% } else { %>
+                  vs
+                <% } %>
+              </td>
+              <td><strong><%= f.away_team %></strong></td>
+              <td><%= f.stadium_name %></td>
+              <td class="num"><%= f.attendance !== null ? Number(f.attendance).toLocaleString('en-US') : '—' %></td>
+              <td><%= f.referee_name %></td>
+              <td>
+                <span class="badge <%= f.status === 'COMPLETED' ? 'badge-green' : 'badge-amber' %>">
+                  <%= f.status %>
+                </span>
+              </td>
+            </tr>
+          <% }) %>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include('partials/footer') %>
