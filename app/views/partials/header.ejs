@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %> — Premier League DB</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">SE 2230 &middot; Football League Manager (2025/26)</div>
+    <nav class="nav">
+      <a href="/standings" class="<%= currentPath === '/standings' ? 'active' : '' %>">Standings &amp; Fixtures</a>
+      <a href="/players" class="<%= currentPath === '/players' ? 'active' : '' %>">Player Search</a>
+      <!-- Part 2 nav links (Matches CRUD & Player Transfer) can be added here -->
+    </nav>
+  </header>
+  <main class="container">

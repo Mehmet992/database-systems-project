@@ -1,0 +1,9 @@
+# Node.js
+app/node_modules/
+app/.env
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp

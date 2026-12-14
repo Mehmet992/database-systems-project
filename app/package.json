@@ -1,0 +1,15 @@
+{
+  "name": "football-league-app",
+  "version": "1.0.0",
+  "description": "SE 2230 Phase 4 Web Application for Project 9.4 (Teams in a League)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "mysql2": "^3.12.0"
+  }
+}
