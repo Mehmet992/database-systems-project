@@ -1,0 +1,129 @@
+<%- include('partials/header') %>
+
+<h1><%= match.home_team %> vs <%= match.away_team %></h1>
+<p class="subtitle">
+  Matchday <%= match.matchday %> &middot; <%= match.match_date_fmt %> &middot; <%= match.stadium_name %>
+  (capacity <%= Number(match.capacity).toLocaleString('en-US') %>) &middot; <a href="/matches">Back to all matches</a>
+</p>
+
+<% if (success) { %><div class="notice notice-success" role="status"><%= success %></div><% } %>
+<% if (error) { %><div class="notice notice-error" role="alert"><%= error %></div><% } %>
+
+<section class="card">
+  <h2>Update Result</h2>
+  <form method="POST" action="/matches/<%= match.match_id %>/result" class="filter-form">
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" name="status" required>
+        <% statuses.forEach((s) => { %>
+          <option value="<%= s %>" <%= resultForm.status === s ? 'selected' : '' %>><%= s %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="home_score"><%= match.home_team %> Score</label>
+      <input type="number" id="home_score" name="home_score" min="0" max="255" value="<%= resultForm.home_score %>" />
+    </div>
+
+    <div class="field">
+      <label for="away_score"><%= match.away_team %> Score</label>
+      <input type="number" id="away_score" name="away_score" min="0" max="255" value="<%= resultForm.away_score %>" />
+    </div>
+
+    <div class="field">
+      <label for="attendance">Attendance (optional)</label>
+      <input type="number" id="attendance" name="attendance" min="0" value="<%= resultForm.attendance %>" />
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn">Save Result</button>
+    </div>
+  </form>
+  <p class="hint">
+    Score and attendance are stored only when the status is COMPLETED. The score is not calculated from the events below.
+  </p>
+</section>
+
+<section class="card">
+  <h2>Add Match Event</h2>
+  <% if (players.length === 0) { %>
+    <p class="hint">
+      Events cannot be added: this match has no player records in <code>Plays_In</code> (required by <code>trg_match_event_check</code>).
+    </p>
+  <% } else { %>
+    <form method="POST" action="/matches/<%= match.match_id %>/events" class="filter-form">
+      <div class="field">
+        <label for="player_id">Player (from Plays_In)</label>
+        <select id="player_id" name="player_id" required>
+          <option value="">Select a player</option>
+          <% players.forEach((p) => { %>
+            <option value="<%= p.player_id %>" <%= eventForm.player_id === String(p.player_id) ? 'selected' : '' %>><%= p.player_name %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="event_type">Event Type</label>
+        <select id="event_type" name="event_type" required>
+          <% eventTypes.forEach((t) => { %>
+            <option value="<%= t %>" <%= eventForm.event_type === t ? 'selected' : '' %>><%= t %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="minute">Minute</label>
+        <input type="number" id="minute" name="minute" min="1" max="130" value="<%= eventForm.minute %>" required />
+      </div>
+
+      <div class="field">
+        <label for="description">Description (optional)</label>
+        <input type="text" id="description" name="description" maxlength="255" value="<%= eventForm.description %>" />
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn">Add Event</button>
+      </div>
+    </form>
+  <% } %>
+</section>
+
+<section class="card">
+  <h2>Match Events (<%= events.length %>)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">Seq</th>
+          <th class="num">Minute</th>
+          <th>Type</th>
+          <th>Player</th>
+          <th>Description</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (events.length === 0) { %>
+          <tr><td colspan="6" class="empty">No events recorded for this match.</td></tr>
+        <% } %>
+        <% events.forEach((e) => { %>
+          <tr>
+            <td class="num"><%= e.event_seq_no %></td>
+            <td class="num"><%= e.minute %>'</td>
+            <td><span class="badge badge-blue"><%= e.event_type %></span></td>
+            <td><strong><%= e.player_name %></strong></td>
+            <td><%= e.description || '—' %></td>
+            <td>
+              <form method="POST" action="/matches/<%= match.match_id %>/events/<%= e.event_seq_no %>/delete" onsubmit="return confirm('Delete this event permanently?');">
+                <button type="submit" class="btn btn-danger btn-small">Delete</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include('partials/footer') %>
