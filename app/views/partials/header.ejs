@@ -12,7 +12,8 @@
     <nav class="nav">
       <a href="/standings" class="<%= currentPath === '/standings' ? 'active' : '' %>">Standings &amp; Fixtures</a>
       <a href="/players" class="<%= currentPath === '/players' ? 'active' : '' %>">Player Search</a>
-      <!-- Part 2 nav links (Matches CRUD & Player Transfer) can be added here -->
+      <a href="/matches" class="<%= currentPath.startsWith('/matches') ? 'active' : '' %>">Manage Matches</a>
+      <a href="/transfer" class="<%= currentPath === '/transfer' ? 'active' : '' %>">Player Transfer</a>
     </nav>
   </header>
   <main class="container">

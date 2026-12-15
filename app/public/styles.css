@@ -148,6 +148,20 @@ h2 {
   background: #f1f5f9;
 }
 
+.btn-danger {
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+.btn-danger:hover {
+  background: #b91c1c;
+}
+
+.btn-small {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+}
+
 .table-wrap {
   overflow-x: auto;
 }
@@ -175,6 +189,15 @@ th {
 
 tbody tr:hover {
   background: #f8fafc;
+}
+
+tbody tr.highlight {
+  background: #fef9c3;
+}
+
+td.wrap {
+  white-space: normal;
+  min-width: 150px;
 }
 
 .num {
@@ -213,6 +236,24 @@ tbody tr:hover {
   padding: 0.65rem 0.85rem;
   margin-bottom: 1rem;
   font-size: 0.88rem;
+}
+
+.notice-success {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+.notice-error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.hint {
+  margin: 0.75rem 0 0;
+  color: #64748b;
+  font-size: 0.82rem;
 }
 
 .empty {

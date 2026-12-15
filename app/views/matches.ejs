@@ -1,0 +1,137 @@
+<%- include('partials/header') %>
+
+<h1>Manage Matches</h1>
+<p class="subtitle">
+  Insert, Update &amp; Delete &mdash; Writes to <code>Matches</code> and <code>Match_Event</code> using parameterized SQL.
+</p>
+
+<% if (success) { %><div class="notice notice-success" role="status"><%= success %></div><% } %>
+<% if (error) { %><div class="notice notice-error" role="alert"><%= error %></div><% } %>
+
+<section class="card">
+  <h2>Schedule a New Match</h2>
+  <form method="POST" action="/matches" class="filter-form">
+    <div class="field">
+      <label for="season_id">Season</label>
+      <select id="season_id" name="season_id" required>
+        <% seasons.forEach((s) => { %>
+          <option value="<%= s.season_id %>" <%= form.season_id === String(s.season_id) ? 'selected' : '' %>>
+            <%= s.season_label %> (<%= s.start_date %> to <%= s.end_date %>)
+          </option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="matchday">Matchday</label>
+      <input type="number" id="matchday" name="matchday" min="1" max="255" value="<%= form.matchday %>" required />
+    </div>
+
+    <div class="field">
+      <label for="match_date">Date &amp; Time</label>
+      <input type="datetime-local" id="match_date" name="match_date" value="<%= form.match_date %>" required />
+    </div>
+
+    <div class="field">
+      <label for="home_team_id">Home Team</label>
+      <select id="home_team_id" name="home_team_id" required>
+        <option value="">Select a team</option>
+        <% teams.forEach((t) => { %>
+          <option value="<%= t.team_id %>" <%= form.home_team_id === String(t.team_id) ? 'selected' : '' %>><%= t.team_name %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="away_team_id">Away Team</label>
+      <select id="away_team_id" name="away_team_id" required>
+        <option value="">Select a team</option>
+        <% teams.forEach((t) => { %>
+          <option value="<%= t.team_id %>" <%= form.away_team_id === String(t.team_id) ? 'selected' : '' %>><%= t.team_name %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="stadium_id">Stadium</label>
+      <select id="stadium_id" name="stadium_id" required>
+        <option value="">Select a stadium</option>
+        <% stadiums.forEach((s) => { %>
+          <option value="<%= s.stadium_id %>" <%= form.stadium_id === String(s.stadium_id) ? 'selected' : '' %>><%= s.stadium_name %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="referee_id">Referee</label>
+      <select id="referee_id" name="referee_id" required>
+        <option value="">Select a referee</option>
+        <% referees.forEach((r) => { %>
+          <option value="<%= r.referee_id %>" <%= form.referee_id === String(r.referee_id) ? 'selected' : '' %>><%= r.referee_name %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn">Add Match</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Matches (<%= matches.length %>)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">MD</th>
+          <th>Date</th>
+          <th>Home</th>
+          <th class="num">Score</th>
+          <th>Away</th>
+          <th>Stadium</th>
+          <th class="num">Attendance</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (matches.length === 0) { %>
+          <tr><td colspan="9" class="empty">No matches found.</td></tr>
+        <% } %>
+        <% matches.forEach((m) => { %>
+          <tr>
+            <td class="num"><%= m.matchday %></td>
+            <td><%= m.match_date_fmt %></td>
+            <td class="wrap"><strong><%= m.home_team %></strong></td>
+            <td class="num">
+              <% if (m.status === 'COMPLETED') { %>
+                <strong><%= m.home_score %> - <%= m.away_score %></strong>
+              <% } else { %>
+                vs
+              <% } %>
+            </td>
+            <td class="wrap"><strong><%= m.away_team %></strong></td>
+            <td class="wrap"><%= m.stadium_name %></td>
+            <td class="num"><%= m.attendance !== null ? Number(m.attendance).toLocaleString('en-US') : '—' %></td>
+            <td>
+              <span class="badge <%= m.status === 'COMPLETED' ? 'badge-green' : 'badge-amber' %>"><%= m.status %></span>
+            </td>
+            <td>
+              <div class="actions">
+                <a href="/matches/<%= m.match_id %>" class="btn btn-secondary btn-small">Edit</a>
+                <% if (m.status !== 'COMPLETED') { %>
+                  <form method="POST" action="/matches/<%= m.match_id %>/delete" onsubmit="return confirm('Delete this match permanently?');">
+                    <button type="submit" class="btn btn-danger btn-small">Delete</button>
+                  </form>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,132 @@
+<%- include('partials/header') %>
+
+<h1>Player Transfer</h1>
+<p class="subtitle">
+  Transaction &mdash; <code>sp_transfer_player</code> closes the old contract, adds the new one and deducts the fee atomically (<code>COMMIT</code> or <code>ROLLBACK</code>).
+</p>
+
+<% if (success) { %><div class="notice notice-success" role="status"><%= success %></div><% } %>
+<% if (error) { %><div class="notice notice-error" role="alert"><%= error %></div><% } %>
+
+<section class="card">
+  <h2>Transfer Details</h2>
+  <form method="POST" action="/transfer" class="filter-form">
+    <div class="field">
+      <label for="player_id">Player</label>
+      <select id="player_id" name="player_id" required>
+        <option value="">Select a player</option>
+        <% players.forEach((p) => { %>
+          <option value="<%= p.player_id %>" <%= form.player_id === String(p.player_id) ? 'selected' : '' %>><%= p.full_name %> (<%= p.current_team || 'Free Agent' %>)</option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="team_id">Target Club</label>
+      <select id="team_id" name="team_id" required>
+        <option value="">Select a club</option>
+        <% teams.forEach((t) => { %>
+          <option value="<%= t.team_id %>" <%= form.team_id === String(t.team_id) ? 'selected' : '' %>><%= t.team_name %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="contract_type">Contract Type</label>
+      <select id="contract_type" name="contract_type" required>
+        <% contractTypes.forEach((c) => { %>
+          <option value="<%= c %>" <%= form.contract_type === c ? 'selected' : '' %>><%= c %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="jersey_number">Jersey Number</label>
+      <input type="number" id="jersey_number" name="jersey_number" min="1" max="99" value="<%= form.jersey_number %>" required />
+    </div>
+
+    <div class="field">
+      <label for="transfer_date">Transfer Date</label>
+      <input type="date" id="transfer_date" name="transfer_date" value="<%= form.transfer_date %>" required />
+    </div>
+
+    <div class="field">
+      <label for="end_date">Contract End Date</label>
+      <input type="date" id="end_date" name="end_date" value="<%= form.end_date %>" required />
+    </div>
+
+    <div class="field">
+      <label for="transfer_fee">Transfer Fee (EUR)</label>
+      <input type="number" id="transfer_fee" name="transfer_fee" min="0" step="0.01" value="<%= form.transfer_fee %>" required />
+    </div>
+
+    <div class="field">
+      <label for="salary_eur">Salary (EUR)</label>
+      <input type="number" id="salary_eur" name="salary_eur" min="0" step="0.01" value="<%= form.salary_eur %>" required />
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn">Transfer Player</button>
+      <a href="/transfer" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Audit Log (last 10 changes)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">ID</th>
+          <th>Action</th>
+          <th>Record</th>
+          <th>Old Values</th>
+          <th>New Values</th>
+          <th>Changed By</th>
+          <th>Changed At</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (auditRows.length === 0) { %>
+          <tr><td colspan="7" class="empty">No contract changes have been logged yet.</td></tr>
+        <% } %>
+        <% auditRows.forEach((a) => { %>
+          <tr>
+            <td class="num"><%= a.audit_id %></td>
+            <td><span class="badge badge-blue"><%= a.action_type %></span></td>
+            <td class="wrap"><%= a.record_key.replaceAll(',', ', ') %></td>
+            <td class="wrap"><%= a.old_values %></td>
+            <td class="wrap"><%= a.new_values %></td>
+            <td><%= a.changed_by %></td>
+            <td><%= a.changed_at_fmt %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Club Transfer Budgets</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Club</th>
+          <th class="num">Transfer Budget (EUR)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% teams.forEach((t) => { %>
+          <tr class="<%= form.team_id === String(t.team_id) ? 'highlight' : '' %>">
+            <td><strong><%= t.team_name %></strong></td>
+            <td class="num">&euro;<%= Number(t.transfer_budget_eur).toLocaleString('en-US', { minimumFractionDigits: 2 }) %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

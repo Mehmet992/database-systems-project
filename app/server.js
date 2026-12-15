@@ -4,8 +4,7 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const pool = require('./db');
 const readRoutes = require('./routes/reads');
-// Part 2 hook (Insert/Update/Delete + Transfer Transaction):
-// const writeRoutes = require('./routes/writes');
+const writeRoutes = require('./routes/writes');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -25,7 +24,7 @@ app.use((req, res, next) => {
 });
 
 app.use('/', readRoutes);
-// app.use('/', writeRoutes);
+app.use('/', writeRoutes);
 
 // 404 fallback
 app.use((req, res) => {
