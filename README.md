@@ -27,7 +27,7 @@ database-systems-project/
 │   ├── 03_queries.sql      # Phase 3 – 15 numbered read-only queries
 │   ├── 04_objects.sql      # Phase 3 – Audit_Log, 3 views, procedure, function, 2 triggers
 │   └── 05_roles.sql        # Phase 3 – roles, users and privileges
-└── app/                    # Phase 4 web application (to be added)
+└── app/                    # Phase 4 – web application (Node.js, Express, EJS, mysql2)
 ```
 
 ## How to Run
@@ -115,4 +115,47 @@ Expected result:
 - **Q12:** `NOT EXISTS` written as a set difference
 - **Q14:** `UNION` written as a set union
 
-Phase 4 application setup instructions will be added later.
+## Phase 4 – Web Application
+
+### Setup
+Requirements: Node.js 18+ and a MySQL server on which all five SQL scripts have been run (see [Run order](#run-order)).
+
+From the repository root:
+```bash
+cd app
+cp .env.example .env
+npm install
+npm start
+```
+Then open <http://localhost:3000>.
+
+- The application connects as the limited user `league_app` and refuses to start as `root`. The connection settings are read from `app/.env`, which is not committed.
+- If MySQL runs on a port other than 3306, change `DB_PORT` in `app/.env`.
+- Keep the quotes around `DB_PASSWORD`, because the password contains `#`.
+- `Access denied for user 'league_app'` usually means that `DB_PORT` points to a different MySQL server or that `05_roles.sql` has not been run on it.
+
+### Write operations
+| Operation | Page | What it does |
+|---|---|---|
+| Insert | `/matches` | Schedules a new match. Both teams must be registered in the season, and the teams, stadium and referee must be free at that time. |
+| Insert | `/matches/:id` | Adds a `Match_Event`. `trg_match_event_check` only accepts players who have a `Plays_In` row for that match. |
+| Update | `/matches/:id` | Changes the status, score and attendance of a match. Attendance cannot exceed the stadium capacity. |
+| Delete | `/matches`, `/matches/:id` | Deletes an unplayed match or an incorrect match event. `COMPLETED` matches cannot be deleted. |
+| Transaction | `/transfer` | Calls `sp_transfer_player` and shows the latest `Audit_Log` rows (salary masked) and the club budgets. |
+
+All user input is passed to MySQL through `?` placeholders.
+
+### Transaction demo (`/transfer`)
+Starting from the original sample data, transfer **Bukayo Saka** to **Burnley** (budget €40,000,000) with transfer date `2026-01-15`, contract end date `2029-06-30` and salary `9000000`. Run the cases in this order:
+
+| Case | Jersey | Fee (EUR) | Result | Screenshot |
+|---|---|---|---|---|
+| Insufficient budget | 7 | 90000000 | `ROLLBACK`, nothing changes | [transfer_rollback_budget.png](docs/screenshots/transfer_rollback_budget.png) |
+| Jersey number taken | 9 | 10000000 | `ROLLBACK`, nothing changes | [transfer_rollback_jersey.png](docs/screenshots/transfer_rollback_jersey.png) |
+| Valid transfer | 7 | 10000000 | `COMMIT`: the old contract is closed, the new one is added, the budget drops to €30,000,000 and an `Audit_Log` row is written | [transfer_commit.png](docs/screenshots/transfer_commit.png) |
+
+Changes made in the application are permanent. To restore the sample data, run the five SQL scripts again.
+
+
+### AI Tool Disclosure
+In Part 2, Phase 4, AI assistance was used for testing and capturing screenshots.
