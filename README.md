@@ -13,20 +13,24 @@
 database-systems-project/
 ├── README.md
 ├── docs/
+│   ├── report.pdf                      # Final Project Report (Phases 1–4, 8 sections, 11 pages)
 │   ├── proposal.pdf                    # Phase 1 Proposal (2 pages)
 │   ├── er_diagram.png                  # Phase 1 ER Diagram
 │   ├── phase2_normalization.pdf        # Phase 2 Mapped Schema & BCNF Case Study (7 pages)
 │   ├── normalization_verification.sql  # Phase 2 BCNF lossless-join verification script
+│   ├── phase3_sql_layer.pdf            # Phase 3 SQL Layer Documentation (10 pages)
 │   ├── phase3_relational_algebra.md    # Phase 3 – relational algebra for Q1, Q12, Q14
+│   ├── screenshots/                    # Verified MySQL Workbench & Web App screenshots (Phases 3–4)
 │   └── role_tests/
 │       ├── test_league_reader.sql      # Phase 3 – allowed/denied checks for league_reader
 │       └── test_league_app.sql         # Phase 3 – allowed/denied checks for league_app
 ├── sql/
-│   ├── 01_schema.sql       # Phase 2 – creates football_league_db (16 BCNF tables + constraints)
-│   ├── 02_data.sql         # Phase 2 – sample data (run after 01_schema.sql)
+│   ├── 01_schema.sql       # Phase 2 – creates football_league_db (16 BCNF tables + Audit_Log)
+│   ├── 02_data.sql         # Phase 2 – sample data (240 rows in Plays_In; run after 01_schema.sql)
 │   ├── 03_queries.sql      # Phase 3 – 15 numbered read-only queries
-│   ├── 04_objects.sql      # Phase 3 – Audit_Log, 3 views, procedure, function, 2 triggers
-│   └── 05_roles.sql        # Phase 3 – roles, users and privileges
+│   ├── 04_objects.sql      # Phase 3 – Audit_Log guard, 3 views, procedure, function, 2 triggers
+│   ├── 05_roles.sql        # Phase 3 – least-privilege roles, users, and GRANT statements
+│   └── 06_index_bonus.sql  # Phase 4 Bonus – covering index on Plays_In + before/after EXPLAIN
 └── app/                    # Phase 4 – web application (Node.js, Express, EJS, mysql2)
 ```
 
@@ -72,15 +76,17 @@ If your server runs on a different port, add `-h 127.0.0.1 -P <port>`.
 ## Phase 3 – SQL Layer
 
 ### Run order
-All five scripts must run **in this order** on a MySQL 8.0.16+ server, as `root`:
+All SQL scripts must run **in this order** on a MySQL 8.0.16+ server, as `root`:
 ```bash
-mysql -u root -p < sql/01_schema.sql
-mysql -u root -p < sql/02_data.sql
-mysql -u root -p --table < sql/03_queries.sql
-mysql -u root -p < sql/04_objects.sql
-mysql -u root -p --table < sql/05_roles.sql
+mysql --default-character-set=utf8mb4 -u root -p < sql/01_schema.sql
+mysql --default-character-set=utf8mb4 -u root -p < sql/02_data.sql
+mysql --default-character-set=utf8mb4 -u root -p --table < sql/03_queries.sql
+mysql --default-character-set=utf8mb4 -u root -p < sql/04_objects.sql
+mysql --default-character-set=utf8mb4 -u root -p --table < sql/05_roles.sql
+mysql --default-character-set=utf8mb4 -u root -p --table < sql/06_index_bonus.sql   # Phase 4 bonus index + EXPLAIN
 ```
-In MySQL Workbench, open and execute each file (⚡) in the same order. `05_roles.sql` must run after `04_objects.sql`, because it grants privileges on the views and stored routines created there. Every script can be run again: `01` resets the database, and `05` drops and re-creates its users and roles.
+*(On Windows CLI, `--default-character-set=utf8mb4` prevents non-ASCII player names such as `Konaté` or `Ødegaard` from turning into `??` under legacy console code pages; MySQL Workbench loads UTF-8 automatically.)*
+In MySQL Workbench, open and execute each file (⚡) in the same order. `05_roles.sql` must run after `04_objects.sql`, because it grants privileges on the views and stored routines created there. Every script can be run again: `01` resets the database, `05` drops and re-creates its users and roles, and `06` dynamically resets and benchmarks its index.
 
 ### Database objects (`04_objects.sql`)
 | Type | Name |
@@ -134,6 +140,13 @@ Then open <http://localhost:3000>.
 - Keep the quotes around `DB_PASSWORD`, because the password contains `#`.
 - `Access denied for user 'league_app'` usually means that `DB_PORT` points to a different MySQL server or that `05_roles.sql` has not been run on it.
 
+### Read operations & SQL injection verification
+| Operation | Page | What it does | Screenshot |
+|---|---|---|---|
+| Read 1 | `/standings` | Displays 2025/26 league standings (`v_league_standings`) and filters `Matches` by matchday and team. | [standings.png](docs/screenshots/standings.png) |
+| Read 2 | `/players` | Searches players via `v_public_players` + `v_player_season_stats` (email, phone, salary, and budgets hidden). | [filtered_players.png](docs/screenshots/filtered_players.png) |
+| SQLi Test | `/players` | Submits `' OR '1'='1` via `?` prepared statement; bound literally and returns **0 matching players**. | [sql_injection_test.png](docs/screenshots/sql_injection_test.png) |
+
 ### Write operations
 | Operation | Page | What it does |
 |---|---|---|
@@ -154,8 +167,22 @@ Starting from the original sample data, transfer **Bukayo Saka** to **Burnley** 
 | Jersey number taken | 9 | 10000000 | `ROLLBACK`, nothing changes | [transfer_rollback_jersey.png](docs/screenshots/transfer_rollback_jersey.png) |
 | Valid transfer | 7 | 10000000 | `COMMIT`: the old contract is closed, the new one is added, the budget drops to €30,000,000 and an `Audit_Log` row is written | [transfer_commit.png](docs/screenshots/transfer_commit.png) |
 
-Changes made in the application are permanent. To restore the sample data, run the five SQL scripts again.
+Changes made in the application are permanent. To restore the sample data, run the SQL scripts (`01`–`06`) again.
 
+### Bonus (+5 Points) – Secondary Index on `Plays_In` (`sql/06_index_bonus.sql`)
+`Plays_In` (240 rows) originally carried only `PRIMARY (match_id, player_id)` and the FK index `(player_id)`. Adding the covering descending index `idx_plays_in_rating_stats (match_rating DESC, goals, assists)` eliminates both the full table scan and the filesort on top-rated performance queries (`WHERE match_rating >= 8.5 ORDER BY match_rating DESC`):
+
+| Metric (`EXPLAIN` / `EXPLAIN ANALYZE`) | Before Index | After Index (`06_index_bonus.sql`) | Improvement |
+|---|---|---|---|
+| Access `type` / `key` | `ALL` / `NULL` | `range` / `idx_plays_in_rating_stats` (`key_len = 3`) | Full scan eliminated |
+| Examined `rows` / `filtered` | `240` / `33.33%` | `18` / `100.00%` | **−92.5% rows** |
+| `Extra` | `Using where; Using filesort` | `Using where; Using index` | No filesort; index-only |
+| Optimizer cost / actual time | `24.2` / `0.302 ms` | `3.87` / `0.0303 ms` | **−84.0% cost (~10× faster)** |
+
+Evidence screenshots: [index_explain_before.png](docs/screenshots/index_explain_before.png) · [index_explain_after.png](docs/screenshots/index_explain_after.png) · [index_show_after.png](docs/screenshots/index_show_after.png).
+
+### Final Report
+The complete 8-section final report combining Phases 1–4 is available at [`docs/report.pdf`](docs/report.pdf) (11 pages, within the 12-page maximum).
 
 ### AI Tool Disclosure
-In Part 2, Phase 4, AI assistance was used for testing and capturing screenshots.
+Across Phases 1–4, AI assistants were used transparently for requirement/ER checks, BCNF closure verification, SQL query/benchmark drafting (`docs/normalization_verification.sql`, `sql/06_index_bonus.sql`), Phase 4 testing and screenshot capture, and Typst PDF typesetting (`docs/report.pdf`). All SQL scripts, `EXPLAIN` benchmarks, and application routes were executed and verified locally by the group on live MySQL 8.0 and Node.js instances.
